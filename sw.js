@@ -2,11 +2,19 @@
 // 開くときはいつも端末のファイルを使う（速い）。新しい版は裏で取ってきて、次に開いたときから使う。
 // ファイルを変えて公開するときは、VERSION を必ず変える（変えないと、スマホやPCに届かない）。
 
-const VERSION = "2026-12-21-1";
+const VERSION = "2026-12-21-3";
 const CACHE = `study-app-${VERSION}`;
+/** 問題データのファイル。試験を足すときは、ここと index.html に書く */
+const DATA = ["js/data/R07F.js"];
+
+// 図の画像の一覧は、問題データから作る
+importScripts("js/questions.js", ...DATA);
+const FIGURES = QUESTIONS.filter((q) => q.hasFigure || q.choicesHaveFigure).map(figurePath);
+
 const FILES = [
   "./", "index.html", "style.css",
-  "js/questions.js", "js/logic.js", "js/transfer.js", "js/app.js", "js/qrcode.js",
+  "js/questions.js", ...DATA, "js/logic.js", "js/transfer.js", "js/app.js", "js/qrcode.js",
+  ...FIGURES,
 ];
 
 self.addEventListener("install", (event) => {

@@ -157,7 +157,8 @@ function showQuestion(s) {
 
   main.replaceChildren(
     el("div", { className: "small" }, `${s.pos + 1} / ${s.ids.length}　${q.source}`),
-    el("div", { className: "question" }, (q.hasFigure || q.choicesHaveFigure ? "【図あり】" : "") + q.question),
+    el("div", { className: "question" }, q.question),
+    ...(q.hasFigure || q.choicesHaveFigure ? [el("img", { className: "figure", src: figurePath(q), alt: "問題の図" })] : []),
     ...choices);
 
   if (done) {
