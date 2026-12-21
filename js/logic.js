@@ -1,0 +1,149 @@
+// @ts-check
+// 画面にさわらない計算だけを置く（復習の日・セット作り・コピーの文）
+
+/**
+ * 1問解くごとの記録
+ * @typedef {object} Answer
+ * @property {string} id 問題のid
+ * @property {string} answer 自分の答え（元の並びのア〜エ）
+ * @property {boolean} correct
+ * @property {boolean} lucky 「運だけ」か
+ * @property {number} at 解いた日時（ミリ秒）
+ * @property {string} reason なぜその選択肢にしたか（空でもよい）
+ */
+
+const KANA = ["ア", "イ", "ウ", "エ"];
+const SET_SIZE = 20;
+/** 復習の間隔（日） */
+const INTERVALS = [1, 3, 7];
+
+/** 並び順に使う。問題データにある分野だけが画面に出る */
+const SUBCATEGORIES = [
+  "基礎理論", "アルゴリズムとプログラミング", "コンピュータ構成要素", "システム構成要素",
+  "ソフトウェア", "ハードウェア", "ユーザーインタフェース", "情報メディア", "データベース",
+  "ネットワーク", "セキュリティ", "システム開発技術", "ソフトウェア開発管理技術",
+  "プロジェクトマネジメント", "サービスマネジメント", "システム監査",
+  "システム戦略", "システム企画", "経営戦略マネジメント", "技術戦略マネジメント",
+  "ビジネスインダストリ", "企業活動", "法務",
+];
+
+/**
+ * その日時が何日目か（端末の時刻で、0時に日付が変わる）
+ * @param {number} ms
+ */
+function dayNumber(ms) {
+  const d = new Date(ms);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+}
+
+/** @param {Answer} a まちがい・「運だけ」か */
+function needsReview(a) {
+  return !a.correct || a.lucky;
+}
+
+/**
+ * 1つの問題の記録から、次に復習する日を出す
+ * @param {Answer[]} answers 同じ問題の記録
+ * @returns {number | null} 日の番号。復習がいらなければ null
+ */
+function reviewDay(answers) {
+  let step = -1; // -1 は復習なし
+  let due = 0;
+  for (const a of [...answers].sort((x, y) => x.at - y.at)) {
+    const day = dayNumber(a.at);
+    if (needsReview(a)) {
+      step = 0;
+    } else if (step >= 0 && day >= due) {
+      step++;
+      if (step === INTERVALS.length) step = -1; // 卒業
+    } else {
+      continue; // 復習中でない、または復習の日より前の正解
+    }
+    if (step >= 0) due = day + INTERVALS[step];
+  }
+  return step >= 0 ? due : null;
+}
+
+/**
+ * @template T
+ * @param {T[]} list
+ * @returns {T[]}
+ */
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
+ * 今日出せる問題だけにする（復習の日がまだの問題を外す）
+ * @param {Question[]} range チェックした範囲の問題
+ * @param {Answer[]} answers 全部の記録
+ * @param {number} now
+ */
+function available(range, answers, now) {
+  const today = dayNumber(now);
+  return range.filter((q) => {
+    const due = reviewDay(answers.filter((a) => a.id === q.id));
+    return due === null || due <= today;
+  });
+}
+
+/**
+ * 1セットぶんの問題を選んで並べる
+ * 選ぶ順：日が来た復習 → まだ解いていない → 解いた（復習なし）
+ * 復習の日がまだの問題は出さないので、20問に足りないこともある
+ * @param {Question[]} range チェックした範囲の問題
+ * @param {Answer[]} answers 全部の記録
+ * @param {"group" | "mix"} mode
+ * @param {number} now
+ * @returns {string[]} 問題のid
+ */
+function makeSet(range, answers, mode, now) {
+  /** @type {{ q: Question, rank: number, due: number }[]} */
+  const items = shuffle(available(range, answers, now)).map((q) => {
+    const own = answers.filter((a) => a.id === q.id);
+    const due = reviewDay(own);
+    if (due !== null) return { q, rank: 0, due };
+    return { q, rank: own.length === 0 ? 1 : 2, due: 0 };
+  });
+  items.sort((a, b) => a.rank - b.rank || a.due - b.due);
+  const picked = shuffle(items.slice(0, SET_SIZE).map((x) => x.q));
+  if (mode === "group") {
+    picked.sort((a, b) => SUBCATEGORIES.indexOf(a.subcategory) - SUBCATEGORIES.indexOf(b.subcategory));
+  }
+  return picked.map((q) => q.id);
+}
+
+/**
+ * Claudeに送る文を作る。同じ問題を何度も外したときは、最後の1回だけ入れる
+ * @param {Answer[]} answers
+ * @param {Question[]} questions
+ * @param {number} now
+ */
+function copyText(answers, questions, now) {
+  /** @type {Map<string, Answer>} */
+  const last = new Map();
+  for (const a of answers) if (needsReview(a)) last.set(a.id, a);
+
+  const blocks = [];
+  for (const a of last.values()) {
+    const q = questions.find((x) => x.id === a.id);
+    if (!q) continue;
+    const lines = [`${a.id} ${a.correct ? "運だけ" : "まちがい"} 自分${a.answer} 正解${q.answer}`];
+    if (a.reason.trim()) lines.push(`なぜ：${a.reason.trim()}`);
+    lines.push(`問題：${q.hasFigure || q.choicesHaveFigure ? "（図あり）" : ""}${q.question}`);
+    if (!q.choicesHaveFigure) {
+      lines.push(q.choices.map((c, i) => {
+        const text = typeof c === "string" ? c : c.map((cell, j) => `${q.choiceColumns[j]}：${cell}`).join("、");
+        return `${KANA[i]} ${text}`;
+      }).join("／"));
+    }
+    blocks.push(lines.join("\n"));
+  }
+  const d = new Date(now);
+  return [`${d.getMonth() + 1}/${d.getDate()} まちがい・運だけ ${blocks.length}問`, ...blocks].join("\n\n");
+}
