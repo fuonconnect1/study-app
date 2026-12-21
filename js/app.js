@@ -221,7 +221,7 @@ function showSummary(title, message, extra, onClose) {
   const copy = el("button", { onclick: async () => {
     try {
       await navigator.clipboard.writeText(text);
-      copy.textContent = "コピーしました";
+      copy.textContent = "コピー済み";
     } catch {
       // 自動でコピーできないブラウザでは、選んだ状態にして手でコピーしてもらう
       /** @type {HTMLTextAreaElement} */ (document.getElementById("copy")).select();
@@ -303,3 +303,6 @@ if (session && !session.ids.every((id) => QUESTIONS.some((q) => q.id === id))) {
 }
 addEventListener("hashchange", importFromUrl);
 if (!importFromUrl()) render();
+
+// オフラインで開けるようにする（ファイルを直接開いたときは使えない）
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
