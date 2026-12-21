@@ -133,7 +133,7 @@ function copyText(answers, questions, now) {
   for (const a of last.values()) {
     const q = questions.find((x) => x.id === a.id);
     if (!q) continue;
-    const lines = [`${a.id} ${a.correct ? "運だけ" : "まちがい"} 自分${a.answer} 正解${q.answer}`];
+    const lines = [`${a.id}${a.correct ? " 運だけ" : ""} 自分${a.answer} 正解${q.answer}`];
     if (a.reason.trim()) lines.push(`なぜ：${a.reason.trim()}`);
     lines.push(`問題：${q.hasFigure || q.choicesHaveFigure ? "（図あり）" : ""}${q.question}`);
     if (!q.choicesHaveFigure) {
@@ -145,5 +145,5 @@ function copyText(answers, questions, now) {
     blocks.push(lines.join("\n"));
   }
   const d = new Date(now);
-  return [`${d.getMonth() + 1}/${d.getDate()} まちがい・運だけ ${blocks.length}問`, ...blocks].join("\n\n");
+  return [`${d.getMonth() + 1}/${d.getDate()} 復習 ${blocks.length}問`, ...blocks].join("\n\n");
 }

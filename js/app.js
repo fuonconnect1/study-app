@@ -32,6 +32,7 @@ function save() {
   else localStorage.removeItem("study-app.session");
 }
 
+const topBar = /** @type {HTMLElement} */ (document.getElementById("top"));
 const main = /** @type {HTMLElement} */ (document.getElementById("main"));
 const bar = /** @type {HTMLElement} */ (document.getElementById("bar"));
 
@@ -49,6 +50,23 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+/** まだ答え合わせしていない、選んだだけの選択肢（ア〜エ）。保存はしない */
+let picked = "";
+
+/**
+ * 画面の中身を入れかえる
+ * @param {Node[]} head 上のバー（問題の画面だけ）
+ * @param {Node[]} body
+ * @param {Node[]} foot 下のボタン
+ * @param {string} [tone] 下を答え合わせの帯にするときのクラス
+ */
+function show(head, body, foot, tone = "") {
+  topBar.replaceChildren(...head);
+  main.replaceChildren(...body);
+  bar.className = tone;
+  bar.replaceChildren(...foot);
+}
+
 function render() {
   if (!session) showSelect();
   else if (session.finished) showResult(session);
@@ -57,6 +75,7 @@ function render() {
 
 /** 画面を切りかえて、いちばん上から見せる */
 function go() {
+  picked = "";
   save();
   render();
   scrollTo(0, 0);
@@ -82,9 +101,9 @@ function showSelect() {
       parent.checked = n === children.length;
       parent.indeterminate = n > 0 && n < children.length;
     }));
-    return el("div", {},
-      el("label", {}, parent, ` ${category}`),
-      el("div", { className: "sub" }, ...children.map((c) => el("label", {}, c, ` ${c.value}`))));
+    return el("div", { className: "group" },
+      el("label", {}, parent, category),
+      el("div", { className: "chips" }, ...children.map((c) => el("label", {}, c, c.value))));
   });
 
   const count = el("p", { className: "small" });
@@ -108,87 +127,109 @@ function showSelect() {
   };
   const form = el("div", {},
     el("h2", {}, "分野"), ...fields,
-    el("h2", {}, "年度"), ...exams.map((e) => el("label", {}, e, ` ${e.value}`)));
+    el("h2", {}, "年度"), el("div", { className: "chips" }, ...exams.map((e) => el("label", {}, e, e.value))));
   form.addEventListener("change", update);
   update();
 
-  main.replaceChildren(el("h1", {}, "応用情報 科目A"), form, count);
-  bar.replaceChildren(group, mix);
+  show([], [el("h1", {}, "応用情報 科目A"), form, count], [group, mix]);
 }
 
 // ---- 問題と答え合わせ ----
 
-/** @param {Session} s */
-function showQuestion(s) {
+/** 出している問題の図。答え合わせのたびに読み直すと画面がずれるので、使い回す */
+let figure = el("img");
+
+/**
+ * @param {Session} s
+ * @param {boolean} [justChecked] 答え合わせを押した直後か（帯を下から出す）
+ */
+function showQuestion(s, justChecked = false) {
   const q = /** @type {Question} */ (QUESTIONS.find((x) => x.id === s.ids[s.pos]));
   const done = s.ats.length > s.pos ? answers.find((a) => a.at === s.ats[s.pos] && a.id === q.id) : undefined;
 
   /** @param {string} kana */
-  const choose = (kana) => {
-    const at = Date.now();
-    answers.push({ id: q.id, answer: kana, correct: kana === q.answer, lucky: false, at, reason: "" });
-    s.ats.push(at);
-    save();
-    render();
-  };
+  const mark = (kana) => done && kana === q.answer ? "correct" : kana === (done ? done.answer : picked) ? "picked" : "";
   /** @param {string} kana */
-  const mark = (kana) => !done ? "" : kana === q.answer ? "correct" : kana === done.answer ? "wrong" : "";
-  /** @param {string} kana */
-  const sign = (kana) => ({ correct: "○ ", wrong: "× ", "": "" })[mark(kana)];
+  const sign = (kana) => el("b", {}, (mark(kana) === "correct" ? "○ " : "") + kana);
 
-  /** @type {HTMLElement[]} */
-  let choices;
-  if (q.choiceColumns.length > 0) {
-    choices = [el("table", {},
-      el("tr", {}, el("th"), ...q.choiceColumns.map((c) => el("th", {}, c))),
-      ...q.choices.map((cells, i) => {
-        const kana = KANA[i];
-        const row = el("tr", { className: mark(kana) },
-          el("td", {}, el("button", { disabled: !!done }, sign(kana) + kana)),
-          .../** @type {string[]} */ (cells).map((c) => el("td", {}, c)));
-        if (!done) row.onclick = () => choose(kana);
-        return row;
-      }))];
-  } else {
-    choices = q.choices.map((text, i) => el("button", {
-      className: `choice ${mark(KANA[i])}`, disabled: !!done, onclick: () => choose(KANA[i]),
-    }, `${sign(KANA[i])}${KANA[i]}　${text}`));
-  }
-
-  main.replaceChildren(
-    el("div", { className: "small" }, `${s.pos + 1} / ${s.ids.length}　${q.source}`),
-    el("div", { className: "question" }, q.question),
-    ...(q.hasFigure || q.choicesHaveFigure ? [el("img", { className: "figure", src: figurePath(q), alt: "問題の図" })] : []),
-    ...choices);
-
-  if (done) {
-    main.append(el("p", { className: "result" }, done.correct ? "正解" : `まちがい（正解は${q.answer}）`));
-    if (needsReview(done)) {
-      const reason = el("textarea", { rows: 2, value: done.reason, placeholder: "なぜその選択肢にしたか（30字以内・空でもOK）" });
-      reason.oninput = () => { done.reason = reason.value; save(); };
-      main.append(reason);
+  /** 選ぶだけ。答え合わせのボタンを押すまで記録しない（選び直せる）
+   * @param {string} kana */
+  const pick = (kana) => {
+    picked = kana;
+    for (const [i, c] of choices.entries()) {
+      c.classList.toggle("picked", KANA[i] === kana);
+      (c.querySelector("button") ?? c).setAttribute("aria-pressed", String(KANA[i] === kana));
     }
-  }
+    check.disabled = false;
+  };
 
-  // ボタンはいつも同じ場所。答える前は、使えないものを見えなくするだけ
-  const hidden = done ? "" : "hidden";
+  const isTable = q.choiceColumns.length > 0;
+  /** @type {HTMLElement[]} ア〜エの順 */
+  const choices = q.choices.map((c, i) => {
+    const kana = KANA[i];
+    if (!isTable) {
+      return el("button", { className: `choice ${mark(kana)}`, disabled: !!done, onclick: () => pick(kana) },
+        sign(kana), el("span", {}, /** @type {string} */ (c)));
+    }
+    const row = el("tr", { className: mark(kana) },
+      el("td", {}, el("button", { disabled: !!done }, sign(kana))),
+      .../** @type {string[]} */ (c).map((cell) => el("td", {}, cell)));
+    row.dataset.kana = kana;
+    if (!done) row.onclick = () => pick(kana);
+    return row;
+  });
+
+  const hasImage = q.hasFigure || q.choicesHaveFigure;
+  if (hasImage && figure.id !== q.id) figure = el("img", { id: q.id, className: "figure", src: figurePath(q), alt: "問題の図" });
+
   const quit = el("button", { onclick: () => {
     if (s.ats.length > 0) s.finished = true;
     else session = null;
     go();
   } }, "やめる");
-  const explain = el("a", { className: `button ${hidden}`, href: q.url, target: "_blank", rel: "noopener" }, "解説");
+  const progress = el("div");
+  progress.style.width = `${(s.ats.length / s.ids.length) * 100}%`;
+  const head = [
+    el("div", { className: "where" }, quit, el("span", {}, `${q.id}　${q.subcategory}`), `${s.pos + 1} / ${s.ids.length}`),
+    el("div", { className: "progress" }, progress)];
+  const body = [
+    el("div", { className: "question" }, q.question),
+    ...(hasImage ? [figure] : []),
+    ...(isTable ? [el("table", {}, el("tr", {}, el("th"), ...q.choiceColumns.map((c) => el("th", {}, c))), ...choices)] : choices),
+    el("p", { className: "small source" }, `出典：${q.source}`)];
+
+  const check = el("button", { className: "main", disabled: !picked, onclick: () => {
+    const at = Date.now();
+    answers.push({ id: q.id, answer: picked, correct: picked === q.answer, lucky: false, at, reason: "" });
+    s.ats.push(at);
+    picked = "";
+    save();
+    showQuestion(s, true);
+  } }, "答え合わせ");
+  if (!done) { show(head, body, [check]); return; }
+
+  // 外したときも、やる気が下がる言葉・赤・×は出さない（本人の希望。赤は「運だけ」に使う）
+  // 答え合わせの帯。下からそろえるので、理由の欄が出ても「解説」「運だけ」「次へ」は動かない
+  const foot = [el("p", { className: "result wide" },
+    !done.correct ? `答えは ${q.answer}` : done.lucky ? "正解（運だけ）" : "正解")];
+  if (needsReview(done)) {
+    const reason = el("textarea", { className: "wide", rows: 1, value: done.reason, placeholder: "選んだ理由・何と迷ったか（30字以内・空でもOK）" });
+    reason.oninput = () => { done.reason = reason.value; save(); };
+    foot.push(reason);
+  }
+  const explain = el("a", { className: "button", href: q.url, target: "_blank", rel: "noopener" }, "解説（過去問道場）");
   const lucky = el("button", {
-    className: done?.correct ? (done.lucky ? "on" : "") : "hidden",
-    onclick: () => { if (done) { done.lucky = !done.lucky; save(); render(); } },
+    className: done.correct ? (done.lucky ? "on" : "") : "hidden",
+    onclick: () => { done.lucky = !done.lucky; save(); render(); },
   }, "運だけ");
-  lucky.setAttribute("aria-pressed", String(!!done?.lucky));
-  const next = el("button", { className: hidden, onclick: () => {
+  lucky.setAttribute("aria-pressed", String(done.lucky));
+  const next = el("button", { className: "main", onclick: () => {
     if (s.pos + 1 < s.ids.length) s.pos++;
     else s.finished = true;
     go();
   } }, s.pos + 1 < s.ids.length ? "次へ" : "結果へ");
-  bar.replaceChildren(quit, explain, lucky, next);
+  show(head, body, [...foot, explain, lucky, next],
+    `band ${done.lucky ? "luck" : done.correct ? "ok" : ""} ${justChecked ? "up" : ""}`);
 }
 
 // ---- 結果 ----
@@ -213,11 +254,11 @@ function showSummary(title, message, extra, onClose) {
   const target = answers.filter((a) => dayNumber(a.at) === dayNumber(now) || extra.includes(a));
   const text = copyText(target, QUESTIONS, now);
 
-  main.replaceChildren(
+  const body = [
     el("h1", {}, title),
     el("p", {}, message),
-    el("h2", {}, "今日のまちがい・運だけ"),
-    el("textarea", { id: "copy", rows: 12, readOnly: true, value: text }));
+    el("h2", {}, "今日の復習"),
+    el("textarea", { id: "copy", rows: 12, readOnly: true, value: text })];
 
   const copy = el("button", { onclick: async () => {
     try {
@@ -230,10 +271,10 @@ function showSummary(title, message, extra, onClose) {
     }
   } }, "コピー");
   const back = () => showSummary(title, message, extra, onClose);
-  bar.replaceChildren(
+  show([], body, [
     el("button", { onclick: onClose }, "閉じる"),
     el("button", { disabled: target.length === 0, onclick: () => openQr(target, back) }, "QR"),
-    copy);
+    copy]);
 }
 
 // ---- QRで記録を移す ----
@@ -265,18 +306,18 @@ function showQr(pages, index, back) {
   const image = el("div", { className: "qr" });
   image.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
 
-  main.replaceChildren(
+  const body = [
     el("h1", {}, `QR ${index + 1} / ${pages.length}（${page.count}問）`),
     image,
     el("p", { className: "small" }, location.protocol === "file:"
       ? "このPCのファイルを直接開いているので、スマホで読んでもアプリは開きません。"
-      : "スマホのカメラで読むと、アプリが開いて記録が取りこまれます。"));
+      : "スマホのカメラで読むと、アプリが開いて記録が取りこまれます。")];
   /** @param {number} i */
   const move = (i) => { showQr(pages, i, back); scrollTo(0, 0); };
-  bar.replaceChildren(
+  show([], body, [
     el("button", { onclick: back }, "戻る"),
     el("button", { disabled: index === 0, onclick: () => move(index - 1) }, "前のQR"),
-    el("button", { disabled: index === pages.length - 1, onclick: () => move(index + 1) }, "次のQR"));
+    el("button", { disabled: index === pages.length - 1, onclick: () => move(index + 1) }, "次のQR")]);
 }
 
 /** QRから開いたとき、記録を取りこんで結果を見せる。QRから開いていなければ false */
@@ -286,8 +327,8 @@ function importFromUrl() {
   // 開き直したときにもう一度取りこまないように、URLから消す
   history.replaceState(null, "", location.href.split("#")[0]);
   if (!incoming) {
-    main.replaceChildren(el("p", {}, "QRの記録を読みとれませんでした。アプリを新しくしてから、もう一度読んでください。"));
-    bar.replaceChildren(el("button", { onclick: go }, "閉じる"));
+    show([], [el("p", {}, "QRの記録を読みとれませんでした。アプリを新しくしてから、もう一度読んでください。")],
+      [el("button", { onclick: go }, "閉じる")]);
     return true;
   }
   const added = mergeAnswers(answers, incoming);
