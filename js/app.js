@@ -87,14 +87,13 @@ function showSelect() {
   /** @param {string} value */
   const box = (value) => el("input", { type: "checkbox", checked: true, value });
 
-  const exams = [...new Set(QUESTIONS.map((q) => q.exam))].map(box);
-  /** @type {HTMLInputElement[]} */
-  const subs = [];
-  const fields = [...new Set(QUESTIONS.map((q) => q.category))].map((category) => {
-    const names = new Set(QUESTIONS.filter((q) => q.category === category).map((q) => q.subcategory));
-    const children = SUBCATEGORIES.filter((s) => names.has(s)).map(box);
-    subs.push(...children);
-    const parent = box(category);
+  /**
+   * 親のチェックで、中のチェックをまとめて付け外しする
+   * @param {string} name
+   * @param {HTMLInputElement[]} children
+   */
+  const group = (name, children) => {
+    const parent = box(name);
     parent.onchange = () => children.forEach((c) => (c.checked = parent.checked));
     children.forEach((c) => (c.onchange = () => {
       const n = children.filter((x) => x.checked).length;
@@ -102,36 +101,51 @@ function showSelect() {
       parent.indeterminate = n > 0 && n < children.length;
     }));
     return el("div", { className: "group" },
-      el("label", {}, parent, category),
+      el("label", {}, parent, name),
       el("div", { className: "chips" }, ...children.map((c) => el("label", {}, c, c.value))));
+  };
+
+  const exams = [...new Set(QUESTIONS.map((q) => q.exam))].map(box);
+  /** @type {HTMLInputElement[]} */
+  const subs = [];
+  const fields = [...new Set(QUESTIONS.map((q) => q.category))].map((category) => {
+    const names = new Set(QUESTIONS.filter((q) => q.category === category).map((q) => q.subcategory));
+    const children = SUBCATEGORIES.filter((s) => names.has(s)).map(box);
+    subs.push(...children);
+    return group(category, children);
   });
 
   const count = el("p", { className: "small" });
   const range = () => QUESTIONS.filter((q) =>
     exams.some((e) => e.checked && e.value === q.exam) && subs.some((s) => s.checked && s.value === q.subcategory));
 
-  /** @param {"group" | "mix"} mode */
-  const start = (mode) => {
-    session = { ids: makeSet(range(), answers, mode, Date.now()), pos: 0, ats: [], finished: false };
+  // 問題数。前に入れた数を覚えておく
+  const amount = el("input", { type: "number", min: "1", inputMode: "numeric", value: String(load("study-app.size", SET_SIZE)) });
+  amount.onfocus = () => amount.select();
+  /** 入れた問題数。空や0など、使えない数なら 0 */
+  const size = () => Math.max(0, Math.floor(Number(amount.value)) || 0);
+
+  const start = el("button", { className: "main", onclick: () => {
+    localStorage.setItem("study-app.size", String(size()));
+    session = { ids: makeSet(range(), answers, Date.now(), size()), pos: 0, ats: [], finished: false };
     go();
-  };
-  const group = el("button", { onclick: () => start("group") }, "分野ごと");
-  const mix = el("button", { onclick: () => start("mix") }, "混ぜる");
+  } }, "はじめる");
 
   const update = () => {
     const all = range();
     const n = available(all, answers, Date.now()).length;
     const waiting = all.length - n;
-    count.textContent = `${n}問の中から${Math.min(n, SET_SIZE)}問` + (waiting > 0 ? `（ほかに、復習の日がまだの問題が${waiting}問）` : "");
-    group.disabled = mix.disabled = n === 0;
+    count.textContent = `${n}問の中から${Math.min(n, size())}問` + (waiting > 0 ? `（ほかに、復習の日がまだの問題が${waiting}問）` : "");
+    start.disabled = Math.min(n, size()) === 0;
   };
   const form = el("div", {},
     el("h2", {}, "分野"), ...fields,
-    el("h2", {}, "年度"), el("div", { className: "chips" }, ...exams.map((e) => el("label", {}, e, e.value))));
+    el("h2", {}, "年度"), group("すべての年度", exams));
   form.addEventListener("change", update);
+  amount.oninput = update;
   update();
 
-  show([], [el("h1", {}, "応用情報 科目A"), form, count], [group, mix]);
+  show([], [el("h1", {}, "応用情報 科目A"), form, count], [el("label", { className: "amount" }, amount, "問"), start]);
 }
 
 // ---- 問題と答え合わせ ----
@@ -237,8 +251,10 @@ function showQuestion(s, justChecked = false) {
 /** @param {Session} s */
 function showResult(s) {
   const inSet = answers.filter((a) => s.ats.includes(a.at));
+  const correct = inSet.filter((a) => a.correct).length;
+  // 「運だけ」も当たりなので、正答率に入れる
   showSummary("結果",
-    `${inSet.length}問中 ${inSet.filter((a) => a.correct).length}問正解（運だけ ${inSet.filter((a) => a.lucky).length}問）`,
+    `正答率 ${Math.round((correct / inSet.length) * 100)}%（${inSet.length}問中 ${correct}問正解、運だけ ${inSet.filter((a) => a.lucky).length}問）`,
     inSet, () => { session = null; go(); });
 }
 

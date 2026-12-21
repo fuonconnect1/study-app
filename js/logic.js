@@ -13,6 +13,7 @@
  */
 
 const KANA = ["ア", "イ", "ウ", "エ"];
+/** 1セットの問題数（画面で変えられる。最初の値） */
 const SET_SIZE = 20;
 /** 復習の間隔（日） */
 const INTERVALS = [1, 3, 7];
@@ -93,16 +94,16 @@ function available(range, answers, now) {
 }
 
 /**
- * 1セットぶんの問題を選んで並べる
+ * 1セットぶんの問題を選んで、分野をばらばらに並べる
  * 選ぶ順：日が来た復習 → まだ解いていない → 解いた（復習なし）
- * 復習の日がまだの問題は出さないので、20問に足りないこともある
+ * 復習の日がまだの問題は出さないので、size に足りないこともある
  * @param {Question[]} range チェックした範囲の問題
  * @param {Answer[]} answers 全部の記録
- * @param {"group" | "mix"} mode
  * @param {number} now
+ * @param {number} size 問題数
  * @returns {string[]} 問題のid
  */
-function makeSet(range, answers, mode, now) {
+function makeSet(range, answers, now, size) {
   /** @type {{ q: Question, rank: number, due: number }[]} */
   const items = shuffle(available(range, answers, now)).map((q) => {
     const own = answers.filter((a) => a.id === q.id);
@@ -111,11 +112,7 @@ function makeSet(range, answers, mode, now) {
     return { q, rank: own.length === 0 ? 1 : 2, due: 0 };
   });
   items.sort((a, b) => a.rank - b.rank || a.due - b.due);
-  const picked = shuffle(items.slice(0, SET_SIZE).map((x) => x.q));
-  if (mode === "group") {
-    picked.sort((a, b) => SUBCATEGORIES.indexOf(a.subcategory) - SUBCATEGORIES.indexOf(b.subcategory));
-  }
-  return picked.map((q) => q.id);
+  return shuffle(items.slice(0, size).map((x) => x.q.id));
 }
 
 /**
