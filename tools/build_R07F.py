@@ -1,3 +1,4 @@
+# 注意：parse.py を後で変えたので、いまは最後まで動かない。令和7年度秋期は js/data/R07F.js を直接直す
 # raw.json の読みちがいを直して js/data/R07F.js を作る。直しは、PDFのページ画像を見て決めた
 import json,io,re
 d='C:/Temp/claude/s/477511584106/scratchpad/r07f/'

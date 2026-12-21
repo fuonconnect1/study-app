@@ -76,10 +76,10 @@ for q in qs:
 # 選択肢が読めなかった問と、見つからなかった問の場所（sheet.ps1 で画像にまとめて見る）
 H={p['page']:p['h'] for p in pages}
 with io.open(d+'/crops.txt','w',encoding='utf-8') as f:
-    extra=[int(x) for x in sys.argv[4].split(',')] if len(sys.argv)>4 else []
+    extra=[int(x) for x in sys.argv[4].split(',')] if len(sys.argv)>4 else [] # 読めたけれど、あやしい問
     for i,q in enumerate(qs):
         nx=qs[i+1] if i+1<len(qs) else None
         end=nx['y'] if nx and nx['page']==q['page'] else int(H[q['page']]*.93)
-        if q['n'] in (extra or bad): f.write(f"{q['n']} {q['page']} {max(0,q['y']-45)} {end-q['y']}\n")
-        if not extra and nx and nx['n']!=q['n']+1:
+        if q['n'] in extra+bad: f.write(f"{q['n']} {q['page']} {max(0,q['y']-45)} {end-q['y']}\n")
+        if nx and nx['n']!=q['n']+1:
             pg=nx['page']; f.write(f"{q['n']+1} {pg} 200 {nx['y']-200}\n" if nx['page']!=q['page'] else f"{q['n']+1} {pg} {q['y']} {nx['y']-q['y']}\n")

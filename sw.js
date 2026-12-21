@@ -2,10 +2,10 @@
 // 開くときはいつも端末のファイルを使う（速い）。新しい版は裏で取ってきて、次に開いたときから使う。
 // ファイルを変えて公開するときは、VERSION を必ず変える（変えないと、スマホやPCに届かない）。
 
-const VERSION = "2026-12-21-4";
+const VERSION = "2026-12-21-5";
 const CACHE = `study-app-${VERSION}`;
 /** 問題データのファイル。試験を足すときは、ここと index.html に書く */
-const DATA = ["R07F", "R07S", "R06F", "R06S", "R05F", "R05S"].map(e => `js/data/${e}.js`);
+const DATA = ["R07F", "R07S", "R06F", "R06S", "R05F", "R05S", "R04F", "R04S", "R03F", "R03S", "R02F", "R01F"].map(e => `js/data/${e}.js`);
 
 // 図の画像の一覧は、問題データから作る
 importScripts("js/questions.js", ...DATA);
