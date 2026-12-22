@@ -83,6 +83,9 @@ function go() {
 
 // ---- 分野と年度の選択 ----
 
+/** 試験の直前に解くために取っておく年度。最初はチェックを外しておく */
+const KEPT_EXAMS = ["令和7年度秋期", "令和7年度春期"];
+
 function showSelect() {
   /** @param {string} value */
   const box = (value) => el("input", { type: "checkbox", checked: true, value });
@@ -96,11 +99,13 @@ function showSelect() {
   const group = (name, children, foldable = false) => {
     const parent = box(name);
     parent.onchange = () => children.forEach((c) => (c.checked = parent.checked));
-    children.forEach((c) => (c.onchange = () => {
+    const sync = () => {
       const n = children.filter((x) => x.checked).length;
       parent.checked = n === children.length;
       parent.indeterminate = n > 0 && n < children.length;
-    }));
+    };
+    children.forEach((c) => (c.onchange = sync));
+    sync();
     const chips = el("div", { className: "chips" }, ...children.map((c) => el("label", {}, c, c.value)));
     if (!foldable) return el("div", { className: "group" }, el("label", {}, parent, name), chips);
 
@@ -119,6 +124,7 @@ function showSelect() {
   };
 
   const exams = [...new Set(QUESTIONS.map((q) => q.exam))].map(box);
+  exams.forEach((e) => (e.checked = !KEPT_EXAMS.includes(e.value)));
   /** @type {HTMLInputElement[]} */
   const subs = [];
   const fields = [...new Set(QUESTIONS.map((q) => q.category))].map((category) => {
