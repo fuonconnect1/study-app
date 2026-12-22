@@ -204,7 +204,7 @@ function showQuestion(s, justChecked = false) {
   const progress = el("div");
   progress.style.width = `${(s.ats.length / s.ids.length) * 100}%`;
   const head = [
-    el("div", { className: "where" }, quit, el("span", {}, `${q.id}　${q.subcategory}`), `${s.pos + 1} / ${s.ids.length}`),
+    el("div", { className: "where" }, quit, el("span", {}, `${q.id}　`, el("b", {}, q.subcategory)), `${s.pos + 1} / ${s.ids.length}`),
     el("div", { className: "progress" }, progress)];
   const body = [
     el("div", { className: "question" }, q.question),

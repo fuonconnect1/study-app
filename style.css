@@ -28,6 +28,7 @@ button:disabled { opacity: .45; cursor: default; }
 .where { display: flex; align-items: center; gap: 16px; min-height: 48px; font-size: .85rem; color: var(--sub); }
 .where span { flex: 1; }
 .where button { background: none; border: 0; padding: 8px 0; }
+.where button, .where b { font-weight: bold; color: var(--text); }
 .progress { height: 4px; background: #e1e5eb; }
 .progress div { height: 100%; background: var(--blue); }
 
