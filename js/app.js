@@ -138,6 +138,10 @@ function showSelect() {
   const range = () => QUESTIONS.filter((q) =>
     exams.some((e) => e.checked && e.value === q.exam) && subs.some((s) => s.checked && s.value === q.subcategory));
 
+  // 復習の日が来た問題だけを出す。最初はいつも外しておく（ふだんは新しい問題も混ぜる）
+  const reviewOnly = el("input", { type: "checkbox" });
+  const reviewLabel = el("span");
+
   // 問題数。前に入れた数を覚えておく
   const amount = el("input", { type: "number", min: "1", inputMode: "numeric", value: String(load("study-app.size", SET_SIZE)) });
   amount.onfocus = () => amount.select();
@@ -146,18 +150,23 @@ function showSelect() {
 
   const start = el("button", { className: "main", onclick: () => {
     localStorage.setItem("study-app.size", String(size()));
-    session = { ids: makeSet(range(), answers, Date.now(), size()), pos: 0, ats: [], finished: false };
+    const from = reviewOnly.checked ? dueReviews(range(), answers, Date.now()) : range();
+    session = { ids: makeSet(from, answers, Date.now(), size()), pos: 0, ats: [], finished: false };
     go();
   } }, "はじめる");
 
   const update = () => {
     const all = range();
-    const n = available(all, answers, Date.now()).length;
-    const waiting = all.length - n;
-    count.textContent = `${n}問の中から${Math.min(n, size())}問` + (waiting > 0 ? `（ほかに、復習の日がまだの問題が${waiting}問）` : "");
+    const free = available(all, answers, Date.now()).length;
+    const due = dueReviews(all, answers, Date.now()).length;
+    const n = reviewOnly.checked ? due : free;
+    const waiting = all.length - free;
+    reviewLabel.textContent = `復習の問題だけ（今日 ${due}問）`;
+    count.textContent = `${reviewOnly.checked ? "復習" : ""}${n}問の中から${Math.min(n, size())}問` + (waiting > 0 ? `（ほかに、復習の日がまだの問題が${waiting}問）` : "");
     start.disabled = Math.min(n, size()) === 0;
   };
   const form = el("div", {},
+    el("div", { className: "row" }, el("label", {}, reviewOnly, reviewLabel)),
     el("h2", {}, "分野"), ...fields,
     el("h2", {}, "年度"), group("すべての年度", exams));
   form.addEventListener("change", update);

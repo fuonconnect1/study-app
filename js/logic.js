@@ -94,6 +94,20 @@ function available(range, answers, now) {
 }
 
 /**
+ * 今日やる復習の問題だけにする（復習の日が来たもの）
+ * @param {Question[]} range チェックした範囲の問題
+ * @param {Answer[]} answers 全部の記録
+ * @param {number} now
+ */
+function dueReviews(range, answers, now) {
+  const today = dayNumber(now);
+  return range.filter((q) => {
+    const due = reviewDay(answers.filter((a) => a.id === q.id));
+    return due !== null && due <= today;
+  });
+}
+
+/**
  * 1セットぶんの問題を選んで、分野をばらばらに並べる
  * 選ぶ順：日が来た復習 → まだ解いていない → 解いた（復習なし）
  * 復習の日がまだの問題は出さないので、size に足りないこともある
