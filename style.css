@@ -7,7 +7,7 @@
   --blue: #2563c9; --green: #1c7f4a; --red: #c93a3a;
   --tone: var(--blue);
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; border-radius: 0; }
 body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 16px/1.75 sans-serif; overflow-wrap: anywhere; }
 #top, main, #bar { width: 100%; max-width: 42rem; margin: 0 auto; padding: 0 16px; }
 main { flex: 1; padding-top: 16px; padding-bottom: 24px; }
@@ -16,7 +16,7 @@ h2 { font-size: 1rem; margin: 24px 0 8px; }
 .small { font-size: .85rem; color: var(--sub); }
 
 /* ボタン */
-button, .button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 48px; padding: 8px 16px; cursor: pointer; text-align: center; text-decoration: none; }
+button, .button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); min-height: 48px; padding: 8px 16px; cursor: pointer; text-align: center; text-decoration: none; }
 button:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .main { background: var(--tone); border-color: var(--tone); color: #fff; font-weight: bold; }
@@ -34,7 +34,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* 問題 */
 .question { white-space: pre-wrap; margin: 0 0 24px; }
-.figure { display: block; max-width: 100%; margin: 0 auto 24px; background: #fff; padding: 8px; border-radius: 8px; }
+.figure { display: block; max-width: 100%; margin: 0 auto 24px; background: #fff; padding: 8px; }
 .choice { display: flex; gap: 16px; width: 100%; text-align: left; white-space: pre-wrap; margin: 8px 0; padding: 12px 16px; }
 .choice b, td b { color: var(--sub); }
 button.choice:disabled, td button:disabled { opacity: 1; }
@@ -64,7 +64,7 @@ td button { width: 100%; background: none; border: 0; padding: 8px; }
 #bar.ok { --tone: var(--green); }
 #bar.luck { --tone: var(--red); }
 .result { font-weight: bold; margin: 0; color: var(--tone); }
-textarea { display: block; width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+textarea { display: block; width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); padding: 8px; }
 #bar textarea { min-height: 48px; padding: 9px 8px; resize: none; field-sizing: content; }
 #bar textarea::placeholder { font-size: .8rem; }
 .hidden { visibility: hidden; }
@@ -79,11 +79,11 @@ label { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; c
 .row > label { flex: 1; }
 .fold { min-width: 104px; padding: 8px 12px; font-size: .85rem; color: var(--sub); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips label { padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--sub); font-size: .9rem; }
+.chips label { padding: 0 12px; border: 1px solid var(--line); color: var(--sub); font-size: .9rem; }
 .chips label:has(:checked) { background: var(--panel); color: var(--text); }
 
 #bar > .amount { flex: 0 0 auto; }
 #bar > .amount + .main { flex-basis: 0; }
-.amount input { width: 72px; min-height: 48px; padding: 8px; font: inherit; color: inherit; text-align: right; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.amount input { width: 72px; min-height: 48px; padding: 8px; font: inherit; color: inherit; text-align: right; background: var(--panel); border: 1px solid var(--line); }
 
 .qr svg { display: block; width: min(100%, 70vh); height: auto; margin: 0 auto; }
