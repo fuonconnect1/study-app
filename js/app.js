@@ -91,8 +91,9 @@ function showSelect() {
    * 親のチェックで、中のチェックをまとめて付け外しする
    * @param {string} name
    * @param {HTMLInputElement[]} children
+   * @param {boolean} [foldable] 中のチェックを折りたためるようにする（最初は閉じておく）
    */
-  const group = (name, children) => {
+  const group = (name, children, foldable = false) => {
     const parent = box(name);
     parent.onchange = () => children.forEach((c) => (c.checked = parent.checked));
     children.forEach((c) => (c.onchange = () => {
@@ -100,9 +101,21 @@ function showSelect() {
       parent.checked = n === children.length;
       parent.indeterminate = n > 0 && n < children.length;
     }));
-    return el("div", { className: "group" },
-      el("label", {}, parent, name),
-      el("div", { className: "chips" }, ...children.map((c) => el("label", {}, c, c.value))));
+    const chips = el("div", { className: "chips" }, ...children.map((c) => el("label", {}, c, c.value)));
+    if (!foldable) return el("div", { className: "group" }, el("label", {}, parent, name), chips);
+
+    // 閉じていても、いくつ選んでいるか分かるように数を出す
+    const fold = el("button", { className: "fold" });
+    const show = (/** @type {boolean} */ open) => {
+      chips.hidden = !open;
+      fold.setAttribute("aria-expanded", String(open));
+      fold.textContent = `${children.filter((c) => c.checked).length} / ${children.length}　${open ? "▲" : "▼"}`;
+    };
+    fold.onclick = () => show(chips.hidden);
+    parent.addEventListener("change", () => show(!chips.hidden));
+    children.forEach((c) => c.addEventListener("change", () => show(!chips.hidden)));
+    show(false);
+    return el("div", { className: "group" }, el("div", { className: "row" }, el("label", {}, parent, name), fold), chips);
   };
 
   const exams = [...new Set(QUESTIONS.map((q) => q.exam))].map(box);
@@ -112,7 +125,7 @@ function showSelect() {
     const names = new Set(QUESTIONS.filter((q) => q.category === category).map((q) => q.subcategory));
     const children = SUBCATEGORIES.filter((s) => names.has(s)).map(box);
     subs.push(...children);
-    return group(category, children);
+    return group(category, children, true);
   });
 
   const count = el("p", { className: "small" });
