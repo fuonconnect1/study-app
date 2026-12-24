@@ -130,12 +130,24 @@ function makeSet(range, answers, now, size) {
 }
 
 /**
+ * 何回目のまちがいか。同じ日に何度外しても1回と数える。「運だけ」は当たりなので数えない
+ * @param {Answer} a 外した記録
+ * @param {Answer[]} history 全部の記録
+ */
+function missCount(a, history) {
+  const misses = history.filter((x) => x.id === a.id && !x.correct && x.at <= a.at);
+  return new Set(misses.map((x) => dayNumber(x.at))).size;
+}
+
+/**
  * Claudeに送る文を作る。同じ問題を何度も外したときは、最後の1回だけ入れる
- * @param {Answer[]} answers
+ * 2回目からのまちがいには、何回目かを書く（くわしく見直す問題を選ぶため）
+ * @param {Answer[]} answers 文に入れる記録
  * @param {Question[]} questions
  * @param {number} now
+ * @param {Answer[]} history 全部の記録（何回目かを数えるのに使う）
  */
-function copyText(answers, questions, now) {
+function copyText(answers, questions, now, history) {
   /** @type {Map<string, Answer>} */
   const last = new Map();
   for (const a of answers) if (needsReview(a)) last.set(a.id, a);
@@ -144,7 +156,8 @@ function copyText(answers, questions, now) {
   for (const a of last.values()) {
     const q = questions.find((x) => x.id === a.id);
     if (!q) continue;
-    const lines = [`${a.id}${a.correct ? " 運だけ" : ""} 自分${a.answer} 正解${q.answer}`];
+    const misses = a.correct ? 0 : missCount(a, history);
+    const lines = [`${a.id}${a.correct ? " 運だけ" : ""} 自分${a.answer} 正解${q.answer}${misses > 1 ? ` まちがい${misses}回目` : ""}`];
     if (a.reason.trim()) lines.push(`なぜ：${a.reason.trim()}`);
     lines.push(`問題：${q.hasFigure || q.choicesHaveFigure ? "（図あり）" : ""}${q.question}`);
     if (!q.choicesHaveFigure) {

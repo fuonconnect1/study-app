@@ -296,7 +296,7 @@ function showResult(s) {
 function showSummary(title, message, extra, onClose) {
   const now = Date.now();
   const target = answers.filter((a) => dayNumber(a.at) === dayNumber(now) || extra.includes(a));
-  const text = copyText(target, QUESTIONS, now);
+  const text = copyText(target, QUESTIONS, now, answers);
 
   const body = [
     el("h1", {}, title),
