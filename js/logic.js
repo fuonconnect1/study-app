@@ -16,7 +16,7 @@ const KANA = ["ア", "イ", "ウ", "エ"];
 /** 1セットの問題数（画面で変えられる。最初の値） */
 const SET_SIZE = 20;
 /** 復習の間隔（日） */
-const INTERVALS = [1, 3, 7];
+const INTERVALS = [3, 7, 14];
 
 /** 並び順に使う。問題データにある分野だけが画面に出る */
 const SUBCATEGORIES = [
