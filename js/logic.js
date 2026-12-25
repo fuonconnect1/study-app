@@ -15,6 +15,8 @@
 const KANA = ["ア", "イ", "ウ", "エ"];
 /** 1セットの問題数（画面で変えられる。最初の値） */
 const SET_SIZE = 20;
+/** 選択肢は文字だけれど、図の中にもア〜エが書いてある問題 */
+const KANA_IN_FIGURE = ["R03S-01", "R04F-66"];
 /** 復習の間隔（日） */
 const INTERVALS = [3, 7, 14];
 
@@ -77,6 +79,27 @@ function shuffle(list) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+/**
+ * 選択肢を並べかえてよいか。図の中にア〜エがある問題は、図と合わなくなるので元の並びのまま出す
+ * @param {Question} q
+ */
+function canShuffle(q) {
+  return !q.choicesHaveFigure && !KANA_IN_FIGURE.includes(q.id);
+}
+
+/**
+ * 選択肢を出す順を決める。位置で答えを覚えないように、セットを作るたびに変える
+ * @param {string[]} ids 出す問題
+ * @param {Question[]} questions
+ * @returns {string[]} 問題ごとの並び。元の記号で書く（"ウアエイ" なら、いちばん上が元のウ）
+ */
+function makeOrders(ids, questions) {
+  return ids.map((id) => {
+    const q = questions.find((x) => x.id === id);
+    return (q && canShuffle(q) ? shuffle(KANA) : KANA).join("");
+  });
 }
 
 /**

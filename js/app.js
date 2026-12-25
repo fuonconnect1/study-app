@@ -5,6 +5,7 @@
  * 解きかけのセット
  * @typedef {object} Session
  * @property {string[]} ids 出す問題
+ * @property {string[]} orders 選択肢を出す順（ids と同じ並び。途中で開き直しても変わらないように残す）
  * @property {number} pos 今の問題（0から）
  * @property {number[]} ats 解いた記録の日時。ats.length > pos なら今の問題は答え合わせ済み
  * @property {boolean} finished 結果の画面まで来たか
@@ -151,7 +152,8 @@ function showSelect() {
   const start = el("button", { className: "main", onclick: () => {
     localStorage.setItem("study-app.size", String(size()));
     const from = reviewOnly.checked ? dueReviews(range(), answers, Date.now()) : range();
-    session = { ids: makeSet(from, answers, Date.now(), size()), pos: 0, ats: [], finished: false };
+    const ids = makeSet(from, answers, Date.now(), size());
+    session = { ids, orders: makeOrders(ids, QUESTIONS), pos: 0, ats: [], finished: false };
     go();
   } }, "はじめる");
 
@@ -191,24 +193,28 @@ function showQuestion(s, justChecked = false) {
 
   /** @param {string} kana */
   const mark = (kana) => done && kana === q.answer ? "correct" : kana === (done ? done.answer : picked) ? "picked" : "";
+  /** 選択肢を出す順。中身は元の記号なので、記録・解説・コピーの文とそのまま合う */
+  const order = [...s.orders[s.pos]];
+  // 並べかえた問題は、答え合わせまで記号のかわりに丸を出す（記号もヒントになるため）。答え合わせのあとは元の記号
+  const hideKana = !done && canShuffle(q);
   /** @param {string} kana */
-  const sign = (kana) => el("b", {}, (mark(kana) === "correct" ? "○ " : "") + kana);
+  const sign = (kana) => hideKana ? el("b", { className: "dot" }) : el("b", {}, (mark(kana) === "correct" ? "○ " : "") + kana);
 
   /** 選ぶだけ。答え合わせのボタンを押すまで記録しない（選び直せる）
    * @param {string} kana */
   const pick = (kana) => {
     picked = kana;
     for (const [i, c] of choices.entries()) {
-      c.classList.toggle("picked", KANA[i] === kana);
-      (c.querySelector("button") ?? c).setAttribute("aria-pressed", String(KANA[i] === kana));
+      c.classList.toggle("picked", order[i] === kana);
+      (c.querySelector("button") ?? c).setAttribute("aria-pressed", String(order[i] === kana));
     }
     check.disabled = false;
   };
 
   const isTable = q.choiceColumns.length > 0;
-  /** @type {HTMLElement[]} ア〜エの順 */
-  const choices = q.choices.map((c, i) => {
-    const kana = KANA[i];
+  /** @type {HTMLElement[]} order の順 */
+  const choices = order.map((kana) => {
+    const c = q.choices[KANA.indexOf(kana)];
     if (!isTable) {
       return el("button", { className: `choice ${mark(kana)}`, disabled: !!done, onclick: () => pick(kana) },
         sign(kana), el("span", {}, /** @type {string} */ (c)));
@@ -217,6 +223,7 @@ function showQuestion(s, justChecked = false) {
       el("td", {}, el("button", { disabled: !!done }, sign(kana))),
       .../** @type {string[]} */ (c).map((cell) => el("td", {}, cell)));
     row.dataset.kana = kana;
+    if (hideKana) row.querySelector("button")?.setAttribute("aria-label", /** @type {string[]} */ (c).join("、"));
     if (!done) row.onclick = () => pick(kana);
     return row;
   });
@@ -385,6 +392,11 @@ function importFromUrl() {
 // 問題データが変わって、解きかけの問題がなくなっていたら捨てる
 if (session && !session.ids.every((id) => QUESTIONS.some((q) => q.id === id))) {
   session = null;
+  save();
+}
+// 並びを変えるようになる前の、解きかけのセットにも並びを付ける
+if (session && !session.orders) {
+  session.orders = makeOrders(session.ids, QUESTIONS);
   save();
 }
 addEventListener("hashchange", importFromUrl);
